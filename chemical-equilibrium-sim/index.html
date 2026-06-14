@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>화학평형 이동 시뮬레이션 (N₂O₄ ⇌ 2NO₂)</title>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Noto+Sans+KR:wght@300;400;700&display=swap" rel="stylesheet">
+  <!-- Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-container">
+    <header>
+      <div class="logo">
+        <span class="pulse-dot"></span>
+        <h1>Dynamic Equilibrium</h1>
+      </div>
+      <p class="subtitle">사산화이질소(N₂O₄)와 이산화질소(NO₂)의 가역 반응과 르샤틀리에의 원리 시뮬레이터</p>
+    </header>
+
+    <main class="grid-layout">
+      <!-- Left: Simulation Chamber & Syringes -->
+      <section class="simulation-section glass-card">
+        <div class="card-header">
+          <h2>가스 반응 챔버 (Gas Chamber)</h2>
+          <span class="status-badge" id="equilibrium-status">평형 상태</span>
+        </div>
+
+        <div class="chamber-container">
+          <!-- Left Syringe: N2O4 -->
+          <div class="syringe-wrapper left-syringe" id="syringe-n2o4-wrapper">
+            <div class="syringe-label">N₂O₄</div>
+            <div class="syringe-body">
+              <div class="syringe-plunger" id="plunger-n2o4">
+                <div class="plunger-shaft"></div>
+                <div class="plunger-head"></div>
+              </div>
+              <div class="syringe-fluid syringe-n2o4-fluid"></div>
+            </div>
+            <div class="syringe-nozzle"></div>
+            <div class="syringe-controls">
+              <button class="btn syringe-btn" id="btn-inject-n2o4">주입</button>
+              <button class="btn syringe-btn btn-secondary" id="btn-extract-n2o4">추출</button>
+            </div>
+          </div>
+
+          <!-- Central Canvas Chamber -->
+          <div class="canvas-viewport">
+            <canvas id="chamber-canvas"></canvas>
+            <div class="injection-glow" id="glow-n2o4"></div>
+            <div class="injection-glow" id="glow-no2"></div>
+          </div>
+
+          <!-- Right Syringe: NO2 -->
+          <div class="syringe-wrapper right-syringe" id="syringe-no2-wrapper">
+            <div class="syringe-label">NO₂</div>
+            <div class="syringe-body">
+              <div class="syringe-plunger" id="plunger-no2">
+                <div class="plunger-head"></div>
+                <div class="plunger-shaft"></div>
+              </div>
+              <div class="syringe-fluid syringe-no2-fluid"></div>
+            </div>
+            <div class="syringe-nozzle"></div>
+            <div class="syringe-controls">
+              <button class="btn syringe-btn" id="btn-inject-no2">주입</button>
+              <button class="btn syringe-btn btn-secondary" id="btn-extract-no2">추출</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Simulation Speed / Quick Actions -->
+        <div class="control-bar">
+          <button class="btn btn-action" id="btn-reset">초기화</button>
+          <button class="btn btn-action" id="btn-pause">일시정지</button>
+          <div class="speed-slider-wrapper">
+            <label for="speed-slider">시뮬레이션 속도</label>
+            <input type="range" id="speed-slider" min="0.2" max="2" step="0.1" value="1">
+            <span id="speed-value">1.0x</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: HUD & Analytical Charts -->
+      <section class="dashboard-section">
+        <!-- Dashboard Card 1: Counters -->
+        <div class="hud-card glass-card">
+          <h3>실시간 분자 상태</h3>
+          <div class="counters-grid">
+            <div class="counter-box n2o4-box">
+              <span class="box-label">N₂O₄ 분자 수 (무색)</span>
+              <span class="box-value" id="count-n2o4">0</span>
+              <span class="box-formula">N₂O₄ ⇌ 2NO₂</span>
+            </div>
+            <div class="counter-box no2-box">
+              <span class="box-label">NO₂ 분자 수 (적갈색)</span>
+              <span class="box-value" id="count-no2">0</span>
+              <span class="box-formula">2NO₂ ⇌ N₂O₄</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dashboard Card 2: Le Chatelier Quotient (Q vs K) -->
+        <div class="hud-card glass-card">
+          <h3>반응 지수(Q) vs 평형 상수(K)</h3>
+          <div class="q-k-container">
+            <div class="q-k-values">
+              <div>Q = <span id="val-q">0.00</span></div>
+              <div>K_c = <span id="val-k">0.12</span></div>
+            </div>
+            <div class="bar-legend">
+              <span>Q &lt; K (정반응 우세)</span>
+              <span>평형</span>
+              <span>Q &gt; K (역반응 우세)</span>
+            </div>
+            <div class="gauge-wrapper">
+              <div class="gauge-track">
+                <div class="gauge-center-line"></div>
+                <div class="gauge-pointer" id="gauge-ptr"></div>
+              </div>
+            </div>
+            <p class="shift-description" id="shift-explanation">계가 현재 동적 평형 상태에 도달해 있습니다.</p>
+          </div>
+        </div>
+
+        <!-- Dashboard Card 3: Real-time Chart -->
+        <div class="hud-card glass-card">
+          <h3>시간에 따른 농도 변화</h3>
+          <div class="chart-wrapper">
+            <canvas id="chart-canvas"></canvas>
+            <div class="chart-legend">
+              <span class="legend-item"><span class="legend-color n2o4-color"></span>[N₂O₄]</span>
+              <span class="legend-item"><span class="legend-color no2-color"></span>[NO₂]</span>
+              <span class="legend-item"><span class="legend-color q-color"></span>반응 지수 Q</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom: Academic / Explanatory Section -->
+    <footer class="theory-section glass-card">
+      <h2>르샤틀리에의 원리와 화학평형 이론</h2>
+      <div class="tabs-container">
+        <div class="tab-buttons">
+          <button class="tab-btn active" data-tab="tab-reaction">화학 반응 및 평형 설명</button>
+          <button class="tab-btn" data-tab="tab-concentration">농도 변화와 평형 이동</button>
+          <button class="tab-btn" data-tab="tab-dynamic">동적 평형이란?</button>
+        </div>
+        <div class="tab-content active" id="tab-reaction">
+          <h3>사산화이질소와 이산화질소의 가역 반응</h3>
+          <p>
+            $$N_2O_4 (g) \rightleftharpoons 2NO_2 (g)$$
+            사산화이질소($N_2O_4$)는 색이 없는 무색 기체이며, 이산화질소($NO_2$)는 짙은 갈색(적갈색)을 띠는 기체입니다. 이 두 물질은 닫힌 용기 안에서 서로 상태를 바꾸며 끊임없이 반응합니다.
+          </p>
+          <ul>
+            <li><strong>정반응 (분해 반응):</strong> $N_2O_4$ 1분자가 쪼개져 2분자의 $NO_2$가 됩니다. 이 반응은 분자 수가 증가하는 방향입니다.</li>
+            <li><strong>역반응 (중합 반응):</strong> $NO_2$ 2분자가 충돌하여 결합하면 1분자의 $N_2O_4$가 됩니다. 이 반응은 분자 수가 감소하는 방향입니다.</li>
+          </ul>
+        </div>
+        <div class="tab-content" id="tab-concentration">
+          <h3>르샤틀리에의 원리 (Le Chatelier's Principle)</h3>
+          <p>
+            평형 상태에 있는 화학계의 조건(농도, 압력, 온도 등)을 변화시키면, 계는 <strong>그 변화를 줄이거나 상쇄하려는 방향</strong>으로 평형을 이동시켜 새로운 평형 상태에 도달합니다.
+          </p>
+          <div class="principle-grid">
+            <div class="principle-card">
+              <h4>N₂O₄ 주입 시</h4>
+              <p>용기 안의 $N_2O_4$ 농도가 급격히 높아집니다. 계는 $N_2O_4$를 소모하기 위해 <strong>정반응($\rightarrow$) 방향으로 평형을 이동</strong>시킵니다. 그 결과 무색 입자가 쪼개지며 갈색 입자가 늘어나 전체 기체의 갈색이 짙어집니다.</p>
+            </div>
+            <div class="principle-card">
+              <h4>NO₂ 주입 시</h4>
+              <p>용기 안의 $NO_2$ 농도가 급격히 높아집니다. 계는 $NO_2$를 소모하기 위해 <strong>역반응($\leftarrow$) 방향으로 평형을 이동</strong>시킵니다. 그 결과 갈색 입자들이 만나 무색의 $N_2O_4$가 되면서 새로운 평형에 이르게 됩니다.</p>
+            </div>
+            <div class="principle-card">
+              <h4>기체 추출 시</h4>
+              <p>특정 기체를 추출하여 농도를 감소시키면, 계는 <strong>그 기체를 생성하는 방향</strong>으로 평형을 이동시켜 부족해진 농도를 보충하려 합니다. 직접 주사기로 가스를 밀고 당기며 실시간 평형 복원 과정을 관찰해보세요.</p>
+            </div>
+          </div>
+        </div>
+        <div class="tab-content" id="tab-dynamic">
+          <h3>동적 평형 (Dynamic Equilibrium)</h3>
+          <p>
+            화학 평형 상태는 반응이 완전히 멈춘 정지 상태가 아닙니다. <strong>정반응 속도와 역반응 속도가 서로 같기 때문에</strong> 겉보기에는 아무런 변화가 없는 것처럼 보일 뿐입니다.
+          </p>
+          <p>
+            시뮬레이션 내부의 입자 애니메이션을 자세히 들여다보면, 화학 반응이 일시정지되지 않는 한 평형 상태에서도 끊임없이 $N_2O_4$가 $NO_2$로 쪼개지고, $NO_2$ 분자들이 서로 부딪히며 $N_2O_4$로 결합하는 다이내믹한 충돌 과정을 볼 수 있습니다.
+          </p>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- JavaScript scripts -->
+  <script src="app.js"></script>
+  <!-- MathJax for Rendering Beautiful LaTeX equations -->
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']]
+      },
+      svg: {
+        fontCache: 'global'
+      }
+    };
+  </script>
+  <script type="text/javascript" id="MathJax-script" async
+    src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js">
+  </script>
+</body>
+</html>
